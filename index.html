@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Link Layer Frame Builder and Analyzer</title>
+<style>
+  /* Colors and fonts are kept here so they are easy to change */
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1d2330;
+    --muted: #5d6677;
+    --line: #d9dde5;
+    --accent: #1f5fbf;
+    --good: #16794a;
+    --fail: #b42318;
+    --dest-bg: #dbeafe;  --dest-fg: #1e3a8a;
+    --src-bg:  #dcfce7;  --src-fg:  #14532d;
+    --type-bg: #fef3c7;  --type-fg: #78350f;
+    --data-bg: #ede9fe;  --data-fg: #4c1d95;
+    --fcs-bg:  #ccfbf1;  --fcs-fg:  #134e4a;
+    --mono: ui-monospace, Consolas, "Courier New", monospace;
+    --sans: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151c;
+      --card: #1b2029;
+      --text: #e8ebf1;
+      --muted: #9aa3b5;
+      --line: #313846;
+      --accent: #6ea2f5;
+      --good: #4cc38a;
+      --fail: #ff7b72;
+      --dest-bg: #1e3a6e;  --dest-fg: #cfe0ff;
+      --src-bg:  #14532d;  --src-fg:  #c9f5d9;
+      --type-bg: #5c3b0a;  --type-fg: #fde9b0;
+      --data-bg: #43297a;  --data-fg: #e3d9ff;
+      --fcs-bg:  #0f4a46;  --fcs-fg:  #c4f3ec;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .page { max-width: 920px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 0 0 12px; }
+  .subtitle { color: var(--muted); margin: 0 0 20px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+  input, select {
+    width: 100%;
+    padding: 8px 10px;
+    font: inherit;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  button {
+    margin-top: 14px;
+    font: inherit;
+    font-weight: 600;
+    padding: 9px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  @media (prefers-color-scheme: dark) { button { color: #0b1220; } }
+
+  .error {
+    margin-top: 12px;
+    padding: 8px 12px;
+    border-left: 4px solid var(--fail);
+    color: var(--fail);
+    background: var(--bg);
+    font-weight: 600;
+  }
+
+  /* Frame display */
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 0.85rem; }
+  .tag { padding: 2px 8px; border-radius: 4px; font-weight: 600; }
+  .bits, .hex { font-family: var(--mono); line-height: 2; word-break: break-all; }
+  .field { padding: 2px 0; margin-right: 6px; border-radius: 3px; }
+  .dest, .tag.dest { background: var(--dest-bg); color: var(--dest-fg); }
+  .src,  .tag.src  { background: var(--src-bg);  color: var(--src-fg); }
+  .type, .tag.type { background: var(--type-bg); color: var(--type-fg); }
+  .data, .tag.data { background: var(--data-bg); color: var(--data-fg); }
+  .fcs,  .tag.fcs  { background: var(--fcs-bg);  color: var(--fcs-fg); }
+  .label-small { font-size: 0.8rem; color: var(--muted); margin: 12px 0 2px; }
+  .note { font-size: 0.85rem; color: var(--muted); margin: 8px 0 0; }
+
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  pre {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    overflow-x: auto;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px;
+    margin: 8px 0 0;
+  }
+
+  /* Project status box */
+  .status ul { margin: 0; padding-left: 20px; }
+  .status li { margin-bottom: 2px; }
+  .done { color: var(--good); font-weight: 600; }
+  .next { color: var(--muted); font-weight: 600; }
+  footer { color: var(--muted); font-size: 0.85rem; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>Data Link Layer Frame Builder and Analyzer</h1>
+  <p class="subtitle">Type the frame fields, choose a CRC generator, and build the frame. The CRC is calculated by a C program.</p>
+
+  <!-- Build a frame -->
+  <section class="card" aria-labelledby="h-build">
+    <h2 id="h-build">Build a frame</h2>
+    <div class="grid">
+      <div>
+        <label for="dest">Destination address</label>
+        <input id="dest" value="AA:BB:CC:DD:EE:01" autocomplete="off">
+      </div>
+      <div>
+        <label for="src">Source address</label>
+        <input id="src" value="AA:BB:CC:DD:EE:02" autocomplete="off">
+      </div>
+      <div>
+        <label for="type">Type (4 hex digits)</label>
+        <input id="type" value="0800" maxlength="4" autocomplete="off">
+      </div>
+      <div>
+        <label for="data">Data (text)</label>
+        <input id="data" value="Hello" autocomplete="off">
+      </div>
+      <div>
+        <label for="generator">CRC generator</label>
+        <select id="generator">
+          <option value="crc8">CRC-8</option>
+          <option value="crc16">CRC-16 (CCITT)</option>
+          <option value="crc32" selected>CRC-32 (Ethernet)</option>
+          <option value="custom">Custom (bit string)</option>
+        </select>
+      </div>
+      <div id="customBox" hidden>
+        <label for="custom">Custom generator (bits)</label>
+        <input id="custom" value="1011" autocomplete="off">
+      </div>
+    </div>
+    <button id="buildBtn" type="button" disabled>Build Frame</button>
+    <div id="buildError" class="error" role="alert" hidden></div>
+  </section>
+
+  <!-- The frame -->
+  <section class="card" aria-labelledby="h-frame" id="frameCard" hidden>
+    <h2 id="h-frame">The frame</h2>
+    <div class="legend">
+      <span class="tag dest">Destination (6 bytes)</span>
+      <span class="tag src">Source (6 bytes)</span>
+      <span class="tag type">Type (2 bytes)</span>
+      <span class="tag data">Data</span>
+      <span class="tag fcs">CRC / FCS</span>
+    </div>
+    <div class="label-small">Binary</div>
+    <div class="bits" id="bitsView"></div>
+    <div class="label-small">Hex</div>
+    <div class="hex" id="hexView"></div>
+    <p class="note" id="fcsInfo"></p>
+    <details>
+      <summary>Show CRC division steps</summary>
+      <pre id="steps"></pre>
+    </details>
+  </section>
+
+  <!-- Project status -->
+  <section class="card status" aria-labelledby="h-status">
+    <h2 id="h-status">Project status</h2>
+    <ul>
+      <li><span class="done">Done:</span> frame builder, text to binary, CRC division in C, division steps, input checks.</li>
+      <li><span class="next">Next:</span> error injection (flip bits) and the frame analyzer with PASS / FAIL.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Project for CSE 312 Data Communication Lab. The CRC uses plain modulo-2 division as taught in the lab manual.
+    Real Ethernet adds a few extra steps to CRC-32, so the CRC-32 value here is not the same as a real Ethernet FCS.
+  </footer>
+</div>
+
+<!-- crc_wasm.js holds the compiled C code (made from c/crc.c by build.sh) -->
+<script src="crc_wasm.js"></script>
+<script>
+// =====================================================
+// 1. Load the C code (WebAssembly)
+// =====================================================
+let crc = null;   // the functions exported by the C code
+
+function loadCCode() {
+  const bytes = Uint8Array.from(atob(CRC_WASM_BASE64), ch => ch.charCodeAt(0));
+  return WebAssembly.instantiate(bytes, {}).then(result => {
+    crc = result.instance.exports;
+  });
+}
+
+// Send the bits to the C code, run the division, and read the answer back.
+// Returns the remainder and the list of steps.
+function crcDivide(bits, generator) {
+  const memory = new Uint8Array(crc.memory.buffer);
+  const workAddress = crc.get_work();
+  const genAddress = crc.get_gen();
+
+  for (let i = 0; i < bits.length; i++) memory[workAddress + i] = bits.charCodeAt(i);
+  for (let i = 0; i < generator.length; i++) memory[genAddress + i] = generator.charCodeAt(i);
+
+  const stepCount = crc.crc_divide(bits.length, generator.length);
+  if (stepCount < 0) throw new Error("The frame is too long for the C code.");
+
+  const text = (address, length) => String.fromCharCode(...memory.subarray(address, address + length));
+  const shifts = new Int32Array(crc.memory.buffer, crc.get_step_shift(), stepCount);
+  const stepsAddress = crc.get_steps();
+
+  const steps = [];
+  for (let k = 0; k < stepCount; k++) {
+    steps.push({ shift: shifts[k], result: text(stepsAddress + k * bits.length, bits.length) });
+  }
+  const r = generator.length - 1;
+  return { remainder: text(workAddress + bits.length - r, r), steps: steps };
+}
+
+// =====================================================
+// 2. Small helper functions
+// =====================================================
+
+// Turn bytes (numbers 0-255) into a string of bits
+function bytesToBits(bytes) {
+  return Array.from(bytes).map(b => b.toString(2).padStart(8, "0")).join("");
+}
+
+// Turn a hex string like "0800" into bits
+function hexToBits(hex) {
+  return hex.split("").map(h => parseInt(h, 16).toString(2).padStart(4, "0")).join("");
+}
+
+// Turn bits into a hex string (length of bits must be a multiple of 4)
+function bitsToHex(bits) {
+  let hex = "";
+  for (let i = 0; i < bits.length; i += 4) {
+    hex += parseInt(bits.slice(i, i + 4), 2).toString(16);
+  }
+  return hex.toUpperCase();
+}
+
+// Make the bit string of a generator from its powers, e.g. [8,2,1,0] -> "100000111"
+function polynomialToBits(powers) {
+  const highest = Math.max(...powers);
+  let bits = "";
+  for (let p = highest; p >= 0; p--) {
+    bits += powers.includes(p) ? "1" : "0";
+  }
+  return bits;
+}
+
+// =====================================================
+// 3. CRC generators
+// =====================================================
+const GENERATORS = {
+  crc8:  polynomialToBits([8, 2, 1, 0]),
+  crc16: polynomialToBits([16, 12, 5, 0]),
+  crc32: polynomialToBits([32, 26, 23, 22, 16, 12, 11, 10, 8, 7, 5, 4, 2, 1, 0])
+};
+
+// =====================================================
+// 4. Reading and checking the user input
+// =====================================================
+function readAddress(text, name) {
+  const ok = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(text.trim());
+  if (!ok) {
+    throw new Error(name + " must look like AA:BB:CC:DD:EE:01 (6 pairs of hex digits).");
+  }
+  return hexToBits(text.trim().replace(/[:-]/g, ""));
+}
+
+function readType(text) {
+  if (!/^[0-9A-Fa-f]{4}$/.test(text.trim())) {
+    throw new Error("Type must be exactly 4 hex digits, for example 0800.");
+  }
+  return hexToBits(text.trim());
+}
+
+function readData(text) {
+  if (text.length === 0) {
+    throw new Error("Data is empty. Type a short message.");
+  }
+  const bytes = new TextEncoder().encode(text);
+  if (bytes.length > 100) {
+    throw new Error("Data is too long for this tool (maximum 100 bytes).");
+  }
+  return bytesToBits(bytes);
+}
+
+function readGenerator(choice, customText) {
+  if (choice !== "custom") return GENERATORS[choice];
+  const bits = customText.trim();
+  if (!/^1[01]+$/.test(bits) || bits.length > 33) {
+    throw new Error("Custom generator must be 2 to 33 bits, made of 0 and 1, and must start with 1.");
+  }
+  return bits;
+}
+
+// =====================================================
+// 5. Showing the frame on the page
+// =====================================================
+const $ = id => document.getElementById(id);
+
+// Split the frame into fields by position
+function getFields(frameLength, r) {
+  return [
+    { key: "dest", start: 0,               end: 48 },
+    { key: "src",  start: 48,              end: 96 },
+    { key: "type", start: 96,              end: 112 },
+    { key: "data", start: 112,             end: frameLength - r },
+    { key: "fcs",  start: frameLength - r, end: frameLength }
+  ];
+}
+
+// Bits with a color for each field (a space after every 8 bits)
+function bitsHtml(frame, fields) {
+  return fields.map(f => {
+    const part = frame.slice(f.start, f.end).match(/.{1,8}/g).join(" ");
+    return '<span class="field ' + f.key + '">' + part + "</span>";
+  }).join(" ");
+}
+
+// Hex with the same colors (only for fields that are a whole number of hex digits)
+function hexHtml(frame, fields) {
+  return fields.map(f => {
+    const part = frame.slice(f.start, f.end);
+    let text = "n/a";
+    if (part.length % 4 === 0) {
+      text = bitsToHex(part);
+      if (part.length % 8 === 0) text = text.match(/.{2}/g).join(" ");
+    }
+    return '<span class="field ' + f.key + '">' + text + "</span>";
+  }).join(" ");
+}
+
+// Division steps written like a hand calculation
+function stepsText(dividend, generator, steps, remainder) {
+  let text = "  " + dividend + "\n";
+  for (const s of steps) {
+    text += "  " + " ".repeat(s.shift) + generator + "\n";
+    text += "  " + s.result + "\n";
+  }
+  return text + "\nRemainder (CRC value) = " + remainder;
+}
+
+// =====================================================
+// 6. The Build Frame button
+// =====================================================
+function buildFrame() {
+  $("buildError").hidden = true;
+  try {
+    const dest = readAddress($("dest").value, "Destination address");
+    const src  = readAddress($("src").value, "Source address");
+    const type = readType($("type").value);
+    const data = readData($("data").value);
+    const generator = readGenerator($("generator").value, $("custom").value);
+
+    const r = generator.length - 1;
+    const body = dest + src + type + data;       // everything except the CRC
+    const dividend = body + "0".repeat(r);       // the sender adds r zeros
+    const result = crcDivide(dividend, generator);   // the division is done in C
+
+    const frame = body + result.remainder;
+    const fields = getFields(frame.length, r);
+
+    $("bitsView").innerHTML = bitsHtml(frame, fields);
+    $("hexView").innerHTML = hexHtml(frame, fields);
+    $("fcsInfo").textContent = "CRC value (FCS) = " + result.remainder + "  (" + r +
+                               " bits). Frame length = " + frame.length + " bits.";
+    $("steps").textContent = stepsText(dividend, generator, result.steps, result.remainder);
+    $("frameCard").hidden = false;
+  } catch (e) {
+    $("buildError").textContent = e.message;
+    $("buildError").hidden = false;
+  }
+}
+
+// =====================================================
+// 7. Start
+// =====================================================
+$("buildBtn").addEventListener("click", buildFrame);
+$("generator").addEventListener("change", () => {
+  $("customBox").hidden = $("generator").value !== "custom";
+});
+
+loadCCode().then(() => {
+  $("buildBtn").disabled = false;
+  buildFrame();       // build the example frame so the page is not empty
+}).catch(() => {
+  $("buildError").textContent = "The C code could not be loaded. Check that crc_wasm.js is in the same folder as this page.";
+  $("buildError").hidden = false;
+});
+</script>
+</body>
+</html>
