@@ -1,0 +1,146 @@
+/* style.css: colors, fonts and layout of the page */
+/* Colors and fonts are kept here so they are easy to change */
+:root {
+  --bg: #f5f6f8;
+  --card: #ffffff;
+  --text: #1d2330;
+  --muted: #5d6677;
+  --line: #d9dde5;
+  --accent: #1f5fbf;
+  --good: #16794a;
+  --fail: #b42318;
+  --dest-bg: #dbeafe;  --dest-fg: #1e3a8a;
+  --src-bg:  #dcfce7;  --src-fg:  #14532d;
+  --type-bg: #fef3c7;  --type-fg: #78350f;
+  --data-bg: #ede9fe;  --data-fg: #4c1d95;
+  --fcs-bg:  #ccfbf1;  --fcs-fg:  #134e4a;
+  --mono: ui-monospace, Consolas, "Courier New", monospace;
+  --sans: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151c;
+    --card: #1b2029;
+    --text: #e8ebf1;
+    --muted: #9aa3b5;
+    --line: #313846;
+    --accent: #6ea2f5;
+    --good: #4cc38a;
+    --fail: #ff7b72;
+    --dest-bg: #1e3a6e;  --dest-fg: #cfe0ff;
+    --src-bg:  #14532d;  --src-fg:  #c9f5d9;
+    --type-bg: #5c3b0a;  --type-fg: #fde9b0;
+    --data-bg: #43297a;  --data-fg: #e3d9ff;
+    --fcs-bg:  #0f4a46;  --fcs-fg:  #c4f3ec;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.page { max-width: 920px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 1.6rem; margin: 0 0 4px; }
+h2 { font-size: 1.1rem; margin: 0 0 12px; }
+.subtitle { color: var(--muted); margin: 0 0 20px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 4px; }
+input, select {
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+button {
+  margin-top: 14px;
+  font: inherit;
+  font-weight: 600;
+  padding: 9px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (prefers-color-scheme: dark) { button { color: #0b1220; } }
+
+.error {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-left: 4px solid var(--fail);
+  color: var(--fail);
+  background: var(--bg);
+  font-weight: 600;
+}
+
+/* Frame display */
+.legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; font-size: 0.85rem; }
+.tag { padding: 2px 8px; border-radius: 4px; font-weight: 600; }
+.bits, .hex { font-family: var(--mono); line-height: 2; }
+.bits { word-break: break-all; }
+.hex, .boxes { display: flex; flex-wrap: wrap; gap: 6px; font-size: 0.85rem; line-height: 1.6; word-break: normal; }
+.boxes { font-size: 0.8rem; }
+.hex .field, .boxes .field { display: flex; flex-direction: column; padding: 6px 10px; margin: 0; border-radius: 4px; }
+.hex .name, .boxes .name { font-family: var(--sans); font-size: 0.7rem; font-weight: 700; margin-bottom: 2px; }
+.field { padding: 2px 0; margin-right: 6px; border-radius: 3px; }
+.dest, .tag.dest { background: var(--dest-bg); color: var(--dest-fg); }
+.src,  .tag.src  { background: var(--src-bg);  color: var(--src-fg); }
+.type, .tag.type { background: var(--type-bg); color: var(--type-fg); }
+.data, .tag.data { background: var(--data-bg); color: var(--data-fg); }
+.fcs,  .tag.fcs  { background: var(--fcs-bg);  color: var(--fcs-fg); }
+.label-small { font-size: 0.8rem; color: var(--muted); margin: 12px 0 2px; }
+.note { font-size: 0.85rem; color: var(--muted); margin: 8px 0 0; }
+
+details { margin-top: 12px; }
+summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+pre {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  overflow-x: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px;
+  margin: 8px 0 0;
+}
+
+/* Flipped bit (error injection) */
+.flip {
+  background: var(--fail);
+  color: #fff;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+/* PASS / FAIL badge from the analyzer */
+.result-badge {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 1rem;
+}
+.result-badge.pass { background: var(--good); color: #fff; }
+.result-badge.fail { background: var(--fail); color: #fff; }
+
+footer { color: var(--muted); font-size: 0.85rem; margin-top: 24px; }
